@@ -3,13 +3,15 @@ library(tibble)
 library(terra)
 
 # ===============================
-# Bd database cell id
-bd_cell <- read.csv("merged_bycell_data_clean_climate_FD_rich_CLEAN_cell_id.csv", sep = ",")
+# Bd database by cell
+setwd("F:/Manuscritos_em_producao/Manuscrito_Kelly_dilution_effect/amphibian_disease_risk")
+
+bd_cell <- read.csv("./results/06_database_by_cell_filtered_deduplicated.csv", sep = ",")
 head(bd_cell)
 colnames(bd_cell)
 length(unique(bd_cell$species))
 
-# raster de referencia, poderia ser qualquer variavel ambiental
+# # raster de referencia, poderia ser qualquer variavel ambiental
 elevation <- rast("F:/shapes_rasters/rasters/wc2.1_5m_elev/wc2.1_5m_elev.tif")
 plot(elevation)
 
@@ -22,8 +24,8 @@ bd_cell <- cbind(bd_cell, coordenadas)
 
 # Dê uma olhada no cabeçalho para confirmar se as colunas "x" e "y" foram adicionadas
 head(bd_cell)
-
-# transforma em objeto espacial
+# 
+# # transforma em objeto espacial
 pts <- vect(
   bd_cell,
   geom = c("x", "y"),
@@ -69,7 +71,7 @@ species_traits <- unique(herpeto_traits$Scientific.Name)
 # write.csv(resolved_gbif, "resolved_gbif.csv")
 # 
 # colnames(resolved_gbif)
-resolved_gbif <- read.csv("resolved_gbif.csv", header = T)
+resolved_gbif <- read.csv("F:/Manuscritos_em_producao/Manuscrito_Kelly_dilution_effect/resolved_gbif.csv", header = T)
 head(resolved_gbif)
 
 # ver quais nomes mudaram e quais ficaram iguais
@@ -186,7 +188,7 @@ family_matrix <- with(
   table(cell_id, Family
         #Diu, Noc,
         #Fos, Ter, Aqu, Arb, Aer
-        )
+  )
 )
 head(family_matrix)
 
@@ -210,15 +212,15 @@ library(dplyr)
 species_trait_cell <- species_hits_df %>%
   left_join(
     traits_mat %>% select(species,
-    BodyLength_mm,
-    BodyMass_g,
-    Diu, Noc,
-    Fos, Ter, Aqu, Arb, Aer),
+                          BodyLength_mm,
+                          BodyMass_g,
+                          Diu, Noc,
+                          Fos, Ter, Aqu, Arb, Aer),
     by = c("species_name" = "species")
   )
 summary(species_trait_cell)
 
-# garantir 1 espécie por célula
+# garantir espécie por célula
 df <- species_trait_cell %>%
   distinct(cell_id, species_name, .keep_all = TRUE)
 
@@ -245,8 +247,12 @@ prop_traits_cell <- df %>%
 
 # merge tables
 bd_data_cell_family_traits <- merge(bd_data_cell_family, prop_traits_cell,
-                             by.x = "cell_id",
-                             by.y = "cell_id", all.x = T)
+                                    by.x = "cell_id",
+                                    by.y = "cell_id", all.x = T)
 
+setwd("F:/Manuscritos_em_producao/Manuscrito_Kelly_dilution_effect/amphibian_disease_risk/results")
 write.csv(bd_data_cell_family_traits,
-          "FINAL_merged_bycell_data_climate_FD_rich_family_prop_traits_CLEAN_cell_id.csv")
+          "07_database_by_cell_filtered_deduplicated_predictors.csv")
+
+# write.csv(bd_data_cell_family_traits,
+# "FINAL_merged_bycell_data_climate_FD_rich_family_prop_traits_CLEAN_cell_id.csv")

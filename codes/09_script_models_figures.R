@@ -19,6 +19,8 @@ library(hstats)
 library(pdp)
 library(patchwork)
 library(mgcv)
+library(cowplot)
+library(dplyr)
 
 ## set theme
 th=theme_bw()+
@@ -403,6 +405,7 @@ hset$mtype=plyr::revalue(hset$type,
                            "prevalence"="italic(Bd)~prevalence"))
 
 ## fix labels
+library(plyr)
 pset$xvar2=revalue(pset$xvar,
                    c("log_N_tested_sum"="log~sample~size",
                      "delta_prec"="Δ~precipitation",
@@ -425,7 +428,7 @@ hset$xvar2=revalue(hset$xvar,
                      "Arb_prop"="'%'~arboreal"))
 
 ## ggplot it
-setwd("~/Library/CloudStorage/OneDrive-UniversityofOklahoma/Becker Lab/Sub-projects/Bd BRT/figures")
+# setwd("~/Library/CloudStorage/OneDrive-UniversityofOklahoma/Becker Lab/Sub-projects/Bd BRT/figures")
 png("Figure 3.png",width=10,height=6,units="in",res=300)
 ggplot(pset,aes(predictor,yhat))+
   
@@ -834,10 +837,13 @@ wpreds=merge(wpreds,data[c("cell_id","Bd","prevalence")],by="cell_id")
 
 ## add strata
 setwd("F:/Manuscritos_em_producao/Manuscrito_Kelly_dilution_effect/")
+tmp$N_tested_mean
 tmp=read.csv("FINAL_merged_bycell_data_climate_FD_rich_family_prop_traits_CLEAN_cell_id_CONTINENT.csv")
-tmp=tmp[c("cell_id","x","y","continente_extraido")]
+tmp=tmp[c("cell_id","x","y","continente_extraido", "prevalence", "N_tested_mean")]
 tmp$continent=tmp$continente_extraido
 tmp$continente_extraido=NULL
+tmp$prevalence <- ifelse(tmp$prevalence >= 1, 1, 0)
+names(tmp)
 
 ## merge both predictions
 pset=merge(apreds[c("cell_id","x","y",
@@ -849,6 +855,8 @@ pset=merge(apreds[c("cell_id","x","y",
            by="cell_id")
 pset=merge(pset,tmp[c("cell_id","continent")],
            by="cell_id",all.x=T)
+names(pset)
+summary(pset)
 
 ## fix label
 pset$type=plyr::revalue(factor(pset$Bd),
@@ -1007,61 +1015,489 @@ legend <- bi_legend(pal = "GrPink",
   theme(plot.margin = margin(0, 0, 0, 0, "cm"))
 
 ## plot
-p=ggplot()+
-  geom_polygon(data=wdata,aes(x=long,y=lat,group=group),
-               fill="grey90",colour="black",size=0.2)+
-  #facet_wrap(~continent,scales="free")+
-  th+
-  cowplot::theme_map()+
-  coord_cartesian()+
-  labs(x=NULL,y=NULL)+
-  
-  ## add predictions
-  geom_tile(data=z2,
-            aes(x,y,colour=bi_class),
-            size=0.5,show.legend=F)+
-  bi_scale_fill(pal="GrPink")+
+p = ggplot() +
+  geom_polygon(data=wdata, aes(x=long, y=lat, group=group),
+               fill="#F9E8D4", colour="black", size=0.2) +
+  th +
+  cowplot::theme_map() +
+  coord_cartesian() +
+  labs(x=NULL, y=NULL) +
+geom_point(data=z2,
+           aes(x=x, y=y, color=bi_class),
+           shape=15, size=1, show.legend=F) +
   bi_scale_color(pal="GrPink")
+
+p
+# p_all_bd = ggplot() +
+#   
+#   # World map
+#   geom_polygon(
+#     data = wdata,
+#     aes(x = long, y = lat, group = group),
+#     fill = "grey90",
+#     colour = "black",
+#     size = 0.2
+#   ) +
+#   
+#   th +
+#   cowplot::theme_map() +
+#   coord_cartesian() +
+#   labs(
+#     x = NULL,
+#     y = NULL,
+#     fill = "Bd detection"
+#   ) +
+#   
+#   # Bd not detected
+#   geom_tile(
+#     data = subset(tmp, prevalence == 0),
+#     aes(x, y, fill = "Not detected"),
+#     colour = "#5ba300",
+#     width = 1,
+#     height = 1
+#   ) +
+#   
+#   # Bd detected
+#   geom_tile(
+#     data = subset(tmp, prevalence == 1),
+#     aes(x, y, fill = "Detected"),
+#     colour = "#b51963",
+#     width = 1.5,
+#     height = 1.5
+#   ) +
+#   
+#   scale_fill_manual(
+#     values = c(
+#       "Not detected" = "#5ba300",
+#       "Detected" = "#b51963"
+#     )
+#   ) +
+#   
+#   theme(
+#     legend.position = c(0.15, 0.25),
+#     legend.background = element_blank(),
+#     legend.title = element_text(size = 10),
+#     legend.text = element_text(size = 8),
+#     legend.box.margin = margin(8, 8, 8, 8)
+#   )
+# 
+# p_all_bd
+
+# map BD pie charts and richness
+{
+  library(terra)
+  library(dplyr)
+  library(tidyr)
+  library(ggplot2)
+  library(scatterpie)
+  library(cowplot)
+  library(ggnewscale)
+  
+  # Count detections and non-detections by continent
+  pie_data <- pset %>%
+    filter(
+      !is.na(continent),
+      !is.na(Bd)
+    ) %>%
+    mutate(
+      Bd_status = ifelse(Bd == 1, "Detected", "Not detected")
+    ) %>%
+    count(continent, Bd_status) %>%
+    pivot_wider(
+      names_from = Bd_status,
+      values_from = n,
+      values_fill = 0
+    ) %>%
+    mutate(
+      total = Detected + `Not detected`
+    )
+  
+  # Inspect the continent names in your database
+  print(pie_data %>% select(continent, total))
+  
+  # Set the position of each pie beside its continent
+  # Adjust these coordinates to fit your map
+  pie_positions <- tibble::tibble(
+    continent = c(
+      "North America",
+      "South America",
+      "Europe",
+      "Africa",
+      "Asia",
+      "Oceania"
+    ),
+    pie_x = c(-68, -30, 1.5, 53.4, 136, 106.7),
+    pie_y = c(34, -15, 68.6, -1.9, 25.5, -24.2)
+  )
+  
+  
+  # Combine counts and positions
+  pie_data <- pie_data %>%
+    left_join(pie_positions, by = "continent")
+  
+  # Check for continent names that did not match
+  print(pie_data %>% filter(is.na(pie_x)) %>% pull(continent))
+  
+  # Load anuran richness raster
+  rich <- rast(
+    "F:/Manuscritos_em_producao/Manuscritos_publicados/Manuscrito_Kelly_Zamudio_Cold_spots/richness_anura.tiff"
+  )
+  
+  # Check coordinate reference systems
+  print(crs(rich))
+  
+  # Convert richness raster to a data frame
+  rich_df <- as.data.frame(
+    rich,
+    xy = TRUE,
+    na.rm = TRUE
+  )
+  
+  names(rich_df)[1:3] <- c("x", "y", "richness")
+  
+  # Rebuild the map with the correct layer order
+  p_all_bd_richness <- ggplot() +
+    
+    # 1. Base map, below the richness raster
+    geom_polygon(
+      data = wdata,
+      aes(x = long, y = lat, group = group),
+      fill = "#fefaf6",
+      colour = NA
+    ) +
+    
+    # 2. Anuran richness raster
+    geom_raster(
+      data = rich_df,
+      aes(x = x, y = y, fill = richness),
+      interpolate = FALSE
+    ) +
+    
+    scale_fill_gradientn(
+      colours = c(
+        # "grey90",
+        # "#668da5",
+        # "#326782",
+        # "#123b59"
+        
+        # "#f9e8d4",
+        # "#efc38f",
+        # "#e8a85c",
+        # "#e18c28"
+        
+        "#FCE6C8",
+        "#F4B267",
+        "#E77B24",
+        "#B94D0B"
+      ),
+      name = "Amphibian richness",
+      na.value = "transparent"
+    ) +
+    
+    # 3. Draw country boundaries over the raster
+    ggnewscale::new_scale_fill() +
+    
+    geom_polygon(
+      data = wdata,
+      aes(x = long, y = lat, group = group),
+      fill = NA,
+      colour = "black",
+      linewidth = 0.2
+    ) +
+    
+    # 4. Bd sampling cells (Agora apenas com as bordas coloridas)
+    geom_tile(
+      data = subset(tmp, prevalence == 0),
+      aes(x, y, colour = "Not detected"),
+      fill = NA,
+      linewidth = 0.2,
+      width = 1,
+      height = 1
+    ) +
+    
+    geom_tile(
+      data = subset(tmp, prevalence == 1),
+      aes(x, y, colour = "Detected"),
+      fill = NA,
+      linewidth = 0.3,
+      width = 1.5,
+      height = 1.5
+    ) +
+    
+    # 5. Continent pie charts
+    scatterpie::geom_scatterpie(
+      data = pie_data %>% filter(!is.na(pie_x)),
+      aes(x = pie_x, y = pie_y, r = 5),
+      cols = c("Detected", "Not detected"),
+      color = "black",
+      linewidth = 0.05,
+      inherit.aes = FALSE
+    ) +
+    
+    # Escala para os gráficos de pizza
+    scale_fill_manual(
+      values = c(
+        "Not detected" = "#5ba300",
+        "Detected" = "#b51963"
+      ),
+      name = "Bd detection"
+    ) +
+    
+    # Escala para as bordas dos quadrados vazados
+    scale_color_manual(
+      values = c(
+        "Not detected" = "#5ba300",
+        "Detected" = "#b51963"
+      ),
+      name = "Bd detection"
+    ) +
+    
+    th +
+    cowplot::theme_map() +
+    
+    coord_cartesian(
+      xlim = c(-180, 180),
+      ylim = c(-60, 85),
+      expand = FALSE,
+      clip = "off"
+    ) +
+    
+    labs(x = NULL, y = NULL) +
+    
+    theme(
+      legend.position = c(0.10, 0.25),
+      legend.background = element_blank(),
+      legend.title = element_text(size = 10),
+      legend.text = element_text(size = 8),
+      legend.box.margin = margin(8, 8, 8, 8),
+      plot.margin = margin(10, 20, 10, 20)
+    )
+  
+  
+  # Display map
+  p_all_bd_richness
+  
+  }
+unique(tmp$prevalence)
+
+{
+  library(sf)
+  library(ggplot2)
+  library(cowplot)
+  
+  # Create world map
+  world <- map_data("world")
+  
+  # Function to create inset globe
+  make_globe <- function(xlim, ylim) {
+    
+    ggplot() +
+      geom_polygon(
+        data = world,
+        aes(x = long, y = lat, group = group),
+        fill = "grey90",
+        colour = "grey50",
+        linewidth = 0.15
+      ) +
+      geom_rect(
+        aes(
+          xmin = xlim[1],
+          xmax = xlim[2],
+          ymin = ylim[1],
+          ymax = ylim[2]
+        ),
+        fill = NA,
+        colour = "black",
+        linewidth = 0.6
+      ) +
+      coord_cartesian(
+        xlim = c(-180, 180),
+        ylim = c(-60, 85)
+      ) +
+      theme_void() +
+      theme(
+        panel.background = element_rect(
+          fill = "white",
+          colour = "grey40",
+          linewidth = 0.3
+        ),
+        plot.margin = margin(0, 0, 0, 0)
+      )
+  }
+
+}
+
 ## fix legend
 legend2=legend+
   labs(x=expression(paste("% ",italic(Bd)," +")))
 
 ## draw with legend
 library(cowplot)
+setwd("F:/Manuscritos_em_producao/Manuscrito_Kelly_dilution_effect/scripts_repository")
 # setwd("~/Library/CloudStorage/OneDrive-UniversityofOklahoma/Becker Lab/Sub-projects/Bd BRT/figures")
 png("Figure 5.png",width=9,height=5,units="in",res=600)
 ggdraw()+
   draw_plot(p,0,0,1,1)+
-draw_plot(legend2,0,0.2,0.3,0.3)
+  draw_plot(legend2,0,0.2,0.3,0.3)
+dev.off()
+
+png("Figure 1.png",width=10,height=4.5,units="in",res=600)
+ggdraw()+
+  draw_plot(p_all_bd_richness,0,0,1,1)
 dev.off()
 
 ## zoom into North America
-p2=p+
+p2 <- p +
   coord_cartesian(xlim=c(-130,-70),
                   ylim=c(15,50))
-png("Figure S8.png",width=5,height=4,units="in",res=600)
-ggdraw()+
-  draw_plot(p2,0,0,1,1)+
-  draw_plot(legend2,0,0.05,0.3,0.3)
+
+globe_NA <- make_globe(
+  xlim=c(-130,-70),
+  ylim=c(15,50)
+)
+
+png(
+  "Figure S8.png",
+  width = 5,
+  height = 4.5,
+  units = "in",
+  res = 600
+)
+
+ggdraw() +
+  
+  # map
+  draw_plot(
+    p2,
+    x = 0,
+    y = 0.12,
+    width = 1,
+    height = 0.88
+  ) +
+  
+  # globe
+  draw_plot(
+    globe_NA,
+    x = 0.02,
+    y = 0.01,
+    width = 0.25,
+    height = 0.15
+  ) +
+  
+  # legend
+  draw_plot(
+    legend2,
+    x = 0.27,
+    y = 0.01,
+    width = 0.20,
+    height = 0.20
+  )
+
 dev.off()
 
 ## zoom into South America
-p2=p+
-  coord_cartesian(xlim=c(-90,-20),
-                  ylim=c(-10,-55))
-png("Figure S9.png",width=5,height=4,units="in",res=600)
-ggdraw()+
-  draw_plot(p2,0,0,1,1)+
-  draw_plot(legend2,0.7,0.1,0.3,0.3)
+
+p2 <- p +
+  coord_cartesian(
+    xlim = c(-90, -20),
+    ylim = c(-55, -10)
+  )
+
+globe_SA <- make_globe(
+  xlim = c(-90, -20),
+  ylim = c(-55, -10)
+)
+
+png(
+  "Figure S9.png",
+  width = 5,
+  height = 4.5,
+  units = "in",
+  res = 600
+)
+
+ggdraw() +
+  
+  # map
+  draw_plot(
+    p2,
+    x = 0,
+    y = 0.12,
+    width = 1,
+    height = 0.88
+  ) +
+  
+  # globe
+  draw_plot(
+    globe_SA,
+    x = 0.7,
+    y = 0.20,
+    width = 0.25,
+    height = 0.15
+  ) +
+  
+  # legend
+  draw_plot(
+    legend2,
+    x = 0.71,
+    y = 0.40,
+    width = 0.20,
+    height = 0.20
+  )
+
 dev.off()
 
+#####################
 ## zoom into Korea
-p2=p+
-  coord_cartesian(xlim=c(115,135),
-                  ylim=c(30,40))
-png("Figure S10.png",width=5,height=4,units="in",res=600)
-ggdraw()+
-  draw_plot(p2,0,0,1,1)+
-  draw_plot(legend2,0.7,0.1,0.3,0.3)
+
+p2 <- p +
+  coord_cartesian(
+    xlim = c(120, 140),
+    ylim = c(30, 40)
+  )
+
+globe_Korea <- make_globe(
+  xlim = c(120, 140),
+  ylim = c(30, 40)
+)
+
+png(
+  "Figure S10.png",
+  width = 5,
+  height = 4.5,
+  units = "in",
+  res = 600
+)
+
+ggdraw() +
+  
+  # map
+  draw_plot(
+    p2,
+    x = 0,
+    y = 0.12,
+    width = 1,
+    height = 0.88
+  ) +
+  
+  # globe
+  draw_plot(
+    globe_Korea,
+    x = 0.45,
+    y = 0.01,
+    width = 0.25,
+    height = 0.15
+  ) +
+  
+  # legend
+  draw_plot(
+    legend2,
+    x = 0.80,
+    y = 0.01,
+    width = 0.20,
+    height = 0.20
+  )
+
 dev.off()
+
 

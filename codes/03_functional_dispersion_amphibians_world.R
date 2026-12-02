@@ -5,7 +5,9 @@ library(terra)
 
 # ===============================
 # Bd database cell id
-bd_cell <- read.csv("merged_data_clean_subset_cell_id.csv", sep = ",")
+setwd("F:/Manuscritos_em_producao/Manuscrito_Kelly_dilution_effect/amphibian_disease_risk/results")
+
+bd_cell <- read.csv("02_merged_data_clean_subset_cell_id.csv", sep = ",")
 head(bd_cell)
 colnames(bd_cell)
 length(unique(bd_cell$species))
@@ -31,32 +33,32 @@ herpeto_traits <- subset(herpeto_traits,
 # ===============================
 # Resolver nomes no GBIF backbone
 # install.packages(c("rgbif", "curl", "httr"))
-library(rgbif)
-
-# Padronizar nomes (tirar underscore e espaços extras)
-herpeto_traits <- herpeto_traits %>%
-  mutate(
-    Scientific.Name = gsub("_", " ", Scientific.Name),
-    Scientific.Name = trimws(Scientific.Name)
-  )
-species_traits <- unique(herpeto_traits$Scientific.Name)
-
-# essa parte aqui leva mais ou menos uma hora
-resolved_list <- lapply(species_traits, function(x) {
-  tryCatch(
-    name_backbone(name = x),
-    error = function(e) return(NULL)
-  )
-})
-beepr::beep()
-
-resolved_gbif <- bind_rows(resolved_list)
-
-# Transformar em dataframe
-resolved_gbif <- as.data.frame(resolved_gbif)
-write.csv(resolved_gbif, "resolved_gbif.csv")
-
-colnames(resolved_gbif)
+# library(rgbif)
+# 
+# # Padronizar nomes (tirar underscore e espaços extras)
+# herpeto_traits <- herpeto_traits %>%
+#   mutate(
+#     Scientific.Name = gsub("_", " ", Scientific.Name),
+#     Scientific.Name = trimws(Scientific.Name)
+#   )
+# species_traits <- unique(herpeto_traits$Scientific.Name)
+# 
+# # essa parte aqui leva mais ou menos uma hora
+# resolved_list <- lapply(species_traits, function(x) {
+#   tryCatch(
+#     name_backbone(name = x),
+#     error = function(e) return(NULL)
+#   )
+# })
+# beepr::beep()
+# 
+# resolved_gbif <- bind_rows(resolved_list)
+# 
+# # Transformar em dataframe
+# resolved_gbif <- as.data.frame(resolved_gbif)
+# write.csv(resolved_gbif, "resolved_gbif.csv")
+# 
+# colnames(resolved_gbif)
 resolved_gbif <- read.csv("resolved_gbif.csv", header = T)
 
 
@@ -215,7 +217,8 @@ beepr::beep(9)
 saveRDS(fd_results, "fd_results.rds")
 Sys.time()
 # [1] "2026-02-20 07:11:02 -03"
-teste <- readRDS("fd_results.rds")
+
+fd_results <- readRDS("F:/Manuscritos_em_producao/Manuscrito_Kelly_dilution_effect/amphibian_disease_risk/results/fd_results.rds")
 
 FDis_cell <- data.frame(
   cell_id = rownames(comm_sparse),
@@ -234,11 +237,12 @@ summary(Rao_cell)
 # correlacao
 cor(FDis_cell$FDis, Rao_cell$RaoQ)
 # [1] 0.9625116
-
+# 0.983062 # com novos dados apos filtragens
 
 # juntando os resultados do FDis com a planilha geral
 data_fdis <- merge(bd_cell, FDis_cell, "cell_id")
 data_fdis <- merge(data_fdis, Rao_cell, "cell_id")
 
-write.csv(data_fdis, "merged_data_clean_subset_cell_id_FUNCTIONAL_DIVERSITY.csv")
-length(unique(data_fdis$species)) # 2869 species
+setwd("F:/Manuscritos_em_producao/Manuscrito_Kelly_dilution_effect/amphibian_disease_risk")
+write.csv(data_fdis, "./results/03_merged_data_clean_subset_cell_id_FD.csv")
+length(unique(data_fdis$species)) # 2311 species
